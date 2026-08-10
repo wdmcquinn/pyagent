@@ -12,5 +12,14 @@ def get_files_info(working_directory: str, directory: str = '.') -> str:
 
     if not os.path.isdir(tar_dir):
         return(f'Error: "{directory}" is not a directory')
-
-    return(f'Success: "{directory}" is within the working directory')
+    directory_listing = ""
+    try:
+        listing = os.listdir(tar_dir)
+        for item in listing:
+            file_size = os.path.getsize(os.path.join(tar_dir,item))
+            is_dir = os.path.isdir(os.path.join(tar_dir, item))
+            directory_listing += f"  - {item}: file_size={file_size} bytes, is_dir={is_dir}\n"
+    except Exception as e:
+        return ("Error: {e}")
+    
+    return directory_listing
