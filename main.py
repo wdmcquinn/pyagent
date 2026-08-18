@@ -7,36 +7,47 @@ from prompts import system_prompt
 from call_functions import *
 
 def generate_content(client: OpenAI, messages: list, verbose: bool):
-    response = client.chat.completions.create(
-        model="openrouter/free", # openrouter/free
-        messages=messages,
-        temperature=0,
-        tools=available_functions,
-        )
+    for _ in range(20):
+        response = client.chat.completions.create(
+            model="openrouter/free", # openrouter/free
+            messages=messages,
+            temperature=0,
+            tools=available_functions,
+            )
     
-    if not response.usage:
-        raise RuntimeError("Failed API request")
+        if not response.usage:
+            raise RuntimeError("Failed API request")
 
-    if verbose:
-        print(f"User prompt: {get_last_user_message(messages)}")
-        print(f"Prompt tokens: {response.usage.prompt_tokens}")
-        print(f"Response tokens: {response.usage.completion_tokens}")
+        if verbose:
+            print(f"User prompt: {get_last_user_message(messages)}")
+            print(f"Prompt tokens: {response.usage.prompt_tokens}")
+            print(f"Response tokens: {response.usage.completion_tokens}")
 
-    message = response.choices[0].message
-    if message.tool_calls:
-        for tool_call in message.tool_calls:
-            result_message = call_function(tool_call, verbose)
-            if not result_message["content"]:
-                raise ValueError("The result was invalid!")
-            if verbose:
-                print (f"->{result_message['content']}")
-    else:
-        print(message.content)
+        message = response.choices[0].message
+        messages.append(message)
+
+        if message.tool_calls:
+            for tool_call in message.tool_calls:
+                result_message = call_function(tool_call, verbose)
+                if not result_message["content"]:
+                    raise ValueError("The result was invalid!")
+                if verbose:
+                    print (f"->{result_message['content']}")
+                messages.append(result_message)
+        else:
+            print(message.content)
+            return
+    print("The max number of calls has been reached.")
+    exit(code=1)
 
 def get_last_user_message(messages: list):
     for message in reversed(messages):
-        if message['role'] =="user":
-            return message["content"]
+        if isinstance(message, dict):
+            if message['role'] =="user":
+                return message["content"]
+        else:
+            if message.role == "user":
+                return message.content
     return None
 
 
@@ -62,14 +73,8 @@ def main():
             {"role": "user","content":args.user_prompt},
         ]
     
-    
+
     generate_content(client, messages, args.verbose)
-
-    
-            
-   
-    
-
 
 if __name__ == "__main__":
     main()
